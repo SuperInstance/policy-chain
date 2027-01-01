@@ -13,8 +13,9 @@
 edition = "2021"
 rust-version = "1.70"
 name = "policy-chain"
-version = "0.2.0"
+version = "0.2.1"
 build = false
+exclude = ["target"]
 publish = true
 autolib = false
 autobins = false
@@ -46,6 +47,10 @@ path = "src/lib.rs"
 [[test]]
 name = "clean"
 path = "tests/clean.rs"
+
+[[test]]
+name = "decode"
+path = "tests/decode.rs"
 
 [[test]]
 name = "determinism"
@@ -90,4 +95,4 @@ version = "0.1.0"
 version = "0.1.2"
 
 [dependencies.receipt-ledger]
-version = "0.1.0"
+version = "0.2.0"

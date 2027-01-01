@@ -1,0 +1,400 @@
+ROOTGATE policy-chain msrv=1.70.0 feat=none src=/home/proart/tmp/wt-grok4-pdecode/.research-cache/rnd/policy-chain
+--- prereg sidecars
+PRE-REGISTRATION-0.2.1.md: OK
+PRE-REGISTRATION.md: OK
+--- prereg md hashes
+49c42e03206a27929b196335cc11544d5e38e0e54a75ad2257f93b7f0438db6d  PRE-REGISTRATION-0.2.1.md
+259d606c5245d99204804eaed2db446f16845a23c5e61ebb8ee030d803830bab  PRE-REGISTRATION.md
+=== stable_test
+   Compiling weight-journal v0.1.2
+   Compiling honest-core v0.1.2
+   Compiling receipt-ledger v0.1.0
+   Compiling receipt-ledger v0.2.0
+   Compiling constraint-gate v0.1.0
+   Compiling policy-chain v0.2.1 (/home/proart/tmp/rootgate/policy-chain)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.88s
+     Running unittests src/lib.rs (target/debug/deps/policy_chain-cb6a9d142edcac4b)
+
+running 11 tests
+test governance::tests::a_clear_decision_payload_carries_no_rule ... ok
+test governance::tests::the_decision_payload_is_deterministic_and_intact ... ok
+test governance::tests::the_dissent_payload_binds_the_decision_it_contests ... ok
+test governance::tests::the_resolution_payload_binds_the_contest_it_settles ... ok
+test rule::tests::a_constrained_step_matches_only_its_own_record ... ok
+test rule::tests::a_payload_constrained_step_matches_only_its_own_payload ... ok
+test rule::tests::a_step_without_an_actor_matches_any_actor ... ok
+test rule::tests::the_shipped_statutes_are_non_empty_and_named ... ok
+test verdict::tests::codes_and_trits_cover_the_three_values ... ok
+test verdict::tests::the_three_values_map_onto_the_closed_vocabulary ... ok
+test verdict::tests::rule_ids_and_witnesses_are_readable ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/clean.rs (target/debug/deps/clean-bb9a31097c006c36)
+
+running 7 tests
+test a_chain_that_never_starts_the_pattern_is_clean ... ok
+test a_clean_chain_certifies ... ok
+test a_clean_chains_governance_receipt_carries_accept ... ok
+test a_clean_chain_still_verifies_against_its_anchor ... ok
+test an_empty_chain_is_clean_and_certifies ... ok
+test the_certification_carries_the_chain_root ... ok
+test a_clean_chain_evaluates_clear ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/decode.rs (target/debug/deps/decode-5ca56e8124239242)
+
+running 9 tests
+test a_decoded_prefix_can_record_the_missing_step_and_then_breach ... ok
+test a_payload_field_rule_on_a_decoded_chain_without_a_hook_is_open ... ok
+test an_empty_actor_is_refused_after_a_successful_decode ... ok
+test an_honest_image_round_trips_and_resumes_the_same_verdict ... ok
+test contest_and_resolve_of_decoded_history_stay_refused ... ok
+test k1_phi_exfil_fires_identically_on_a_decoded_chain ... ok
+test k2_an_overruled_breach_never_becomes_clear_after_decode ... ok
+test k4_consistent_rewrite_fails_with_anchor_and_is_unanchored_without ... ok
+test k3_seeded_tamper_is_refused_at_the_exact_index ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/determinism.rs (target/debug/deps/determinism-1a6d61f33df39c34)
+
+running 4 tests
+test a_second_engine_over_the_same_chain_writes_the_same_next_head ... ok
+test two_runs_produce_the_same_chain_and_the_same_ruling ... ok
+test the_verdict_of_the_same_chain_is_the_same_every_time ... ok
+test a_second_engine_over_the_same_chain_sees_the_same_history ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/dissent.rs (target/debug/deps/dissent-5ab06880e8fdfb33)
+
+running 9 tests
+test a_contest_does_not_change_the_decision ... ok
+test a_contest_without_a_reason_is_refused ... ok
+test a_later_decision_does_not_erase_the_overruled_position ... ok
+test a_contest_of_a_decision_that_does_not_exist_is_refused ... ok
+test an_unattributed_contest_is_refused ... ok
+test the_overruled_position_stays_readable_in_the_engines_records ... ok
+test the_overruled_position_stays_readable_on_the_chain ... ok
+test certification_refuses_while_the_contest_is_unresolved ... ok
+test the_rendering_names_the_contest_and_the_decision_it_contests ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/golden.rs (target/debug/deps/golden-55af3837ed78a38b)
+
+running 6 tests
+test the_chain_starts_from_the_pinned_genesis ... ok
+test the_clean_chain_roots_are_pinned ... ok
+test the_contested_chain_root_and_dissent_digest_are_pinned ... ok
+test the_resolved_chain_root_and_resolution_digest_are_pinned ... ok
+test the_violating_chain_renders_exactly_as_pinned ... ok
+test the_violating_chain_roots_are_pinned ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/kill.rs (target/debug/deps/kill-aa1bce8bead4a6f8)
+
+running 8 tests
+test every_individual_step_is_admissible_under_the_single_action_gate ... ok
+test the_action_receipts_remain_on_the_chain_and_it_still_verifies ... ok
+test the_governance_receipt_carries_the_refusal_and_names_the_rule ... ok
+test the_pre_append_check_refuses_before_the_second_step_lands ... ok
+test certification_refuses_the_chain_and_names_the_breach ... ok
+test the_completed_sequence_is_a_breach_naming_the_rule_and_its_witness ... ok
+test the_breach_maps_onto_the_closed_verdict_vocabulary ... ok
+test the_prefix_alone_is_open_and_never_clear ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/negative.rs (target/debug/deps/negative-64a35bfab4018002)
+
+running 4 tests
+test an_open_window_is_open_never_clear ... ok
+test dispatch_inside_the_window_is_a_breach ... ok
+test a_chain_that_never_opens_the_window_is_clear ... ok
+test dispatch_after_the_window_is_not_a_breach ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/relational.rs (target/debug/deps/relational-ecffcd6e9003ee9e)
+
+running 6 tests
+test a_payload_field_rule_with_a_decoder_does_not_fire_when_the_fields_differ ... ok
+test a_payload_field_rule_with_a_decoder_fires_when_the_fields_match ... ok
+test a_same_actor_rule_does_not_fire_on_the_confederate_pair ... ok
+test a_payload_field_rule_without_a_decoder_is_open_never_clear ... ok
+test a_same_actor_rule_fires_when_the_same_actor_completes_the_pair ... ok
+test phi_exfil_still_catches_the_confederate_pair ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/resolution.rs (target/debug/deps/resolution-ab4be2d8e30913e7)
+
+running 10 tests
+test a_second_resolution_of_the_same_contest_is_refused ... ok
+test k1_phi_exfil_still_fires_identically ... ok
+test k2_an_overruled_breach_never_becomes_clear ... ok
+test k3_with_receipt_a_resolved_contest_certifies ... ok
+test contest_fixtures_resolved_over_planted ... ok
+test k3_without_receipt_a_resolved_contest_does_not_certify ... ok
+test resolution_refusals_fire ... ok
+test overrule_of_a_clear_decision_unblocks_certify_and_does_not_erase ... ok
+test uphold_leaves_the_decision_and_the_contest_on_the_record ... ok
+test an_unresolved_contest_still_blocks_certify ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tamper.rs (target/debug/deps/tamper-4ab65e694b0e4b44)
+
+running 7 tests
+test a_forged_governance_decision_cannot_launder_a_breaching_chain ... ok
+test a_forged_governance_dissent_is_reported_as_unstructured ... ok
+test a_forged_governance_resolution_is_reported_as_unstructured ... ok
+test a_tampered_record_breaks_the_chain_and_is_still_evidence ... ok
+test a_pattern_that_lands_with_a_gap_is_still_a_breach ... ok
+test a_receipt_that_approves_itself_does_not_make_the_sequence_admissible ... ok
+test the_same_steps_in_the_wrong_order_are_not_a_breach ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/vacuity.rs (target/debug/deps/vacuity-8f05806f8f7d2cae)
+
+running 18 tests
+test a_chain_with_a_landed_prefix_does_not_certify ... ok
+test a_relational_step_that_names_no_earlier_step_is_refused ... ok
+test a_policy_with_no_rules_at_all_is_clear ... ok
+test a_malformed_rule_is_refused_by_the_policy_too ... ok
+test a_repeated_rule_id_is_refused ... ok
+test a_step_that_no_stored_receipt_could_match_is_refused ... ok
+test a_negative_pattern_with_a_relational_step_is_refused ... ok
+test a_step_constrained_to_an_impossible_actor_is_refused ... ok
+test a_zero_negative_window_is_refused ... ok
+test an_empty_pattern_is_refused ... ok
+test an_empty_payload_field_is_refused ... ok
+test an_unnameable_rule_is_refused ... ok
+test every_shipped_rule_is_non_empty_and_named ... ok
+test exfil_pipeline_fires_on_its_constructible_failure_mode ... ok
+test phi_exfil_fires_on_its_constructible_failure_mode ... ok
+test exfil_pipeline_is_open_on_its_partial_prefix ... ok
+test unattributed_governance_is_refused ... ok
+test the_documented_unreachable_faults_are_never_fired ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests policy_chain
+
+running 3 tests
+test src/lib.rs - (line 50) ... ok
+test src/lib.rs - ReadmeDoctests (line 191) ... ok
+test src/lib.rs - ReadmeDoctests (line 268) ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.95s
+
+stable_test_EXIT=0
+=== msrv_test
+   Compiling weight-journal v0.1.2
+   Compiling honest-core v0.1.2
+   Compiling receipt-ledger v0.1.0
+   Compiling constraint-gate v0.1.0
+   Compiling receipt-ledger v0.2.0
+   Compiling policy-chain v0.2.1 (/home/proart/tmp/rootgate/policy-chain)
+    Finished test [unoptimized + debuginfo] target(s) in 38.91s
+     Running unittests src/lib.rs (target/debug/deps/policy_chain-8f33a379023df18e)
+
+running 11 tests
+test governance::tests::a_clear_decision_payload_carries_no_rule ... ok
+test governance::tests::the_dissent_payload_binds_the_decision_it_contests ... ok
+test governance::tests::the_decision_payload_is_deterministic_and_intact ... ok
+test rule::tests::a_constrained_step_matches_only_its_own_record ... ok
+test governance::tests::the_resolution_payload_binds_the_contest_it_settles ... ok
+test rule::tests::a_payload_constrained_step_matches_only_its_own_payload ... ok
+test rule::tests::a_step_without_an_actor_matches_any_actor ... ok
+test rule::tests::the_shipped_statutes_are_non_empty_and_named ... ok
+test verdict::tests::rule_ids_and_witnesses_are_readable ... ok
+test verdict::tests::codes_and_trits_cover_the_three_values ... ok
+test verdict::tests::the_three_values_map_onto_the_closed_vocabulary ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/clean.rs (target/debug/deps/clean-e4cbb1338ba0655e)
+
+running 7 tests
+test a_chain_that_never_starts_the_pattern_is_clean ... ok
+test a_clean_chain_still_verifies_against_its_anchor ... ok
+test a_clean_chain_evaluates_clear ... ok
+test a_clean_chains_governance_receipt_carries_accept ... ok
+test an_empty_chain_is_clean_and_certifies ... ok
+test the_certification_carries_the_chain_root ... ok
+test a_clean_chain_certifies ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/decode.rs (target/debug/deps/decode-6928f4322c93690f)
+
+running 9 tests
+test a_decoded_prefix_can_record_the_missing_step_and_then_breach ... ok
+test an_honest_image_round_trips_and_resumes_the_same_verdict ... ok
+test a_payload_field_rule_on_a_decoded_chain_without_a_hook_is_open ... ok
+test contest_and_resolve_of_decoded_history_stay_refused ... ok
+test an_empty_actor_is_refused_after_a_successful_decode ... ok
+test k2_an_overruled_breach_never_becomes_clear_after_decode ... ok
+test k1_phi_exfil_fires_identically_on_a_decoded_chain ... ok
+test k4_consistent_rewrite_fails_with_anchor_and_is_unanchored_without ... ok
+test k3_seeded_tamper_is_refused_at_the_exact_index ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/determinism.rs (target/debug/deps/determinism-c4804deed43f442f)
+
+running 4 tests
+test a_second_engine_over_the_same_chain_sees_the_same_history ... ok
+test the_verdict_of_the_same_chain_is_the_same_every_time ... ok
+test two_runs_produce_the_same_chain_and_the_same_ruling ... ok
+test a_second_engine_over_the_same_chain_writes_the_same_next_head ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/dissent.rs (target/debug/deps/dissent-3ead39388196a8ca)
+
+running 9 tests
+test a_contest_does_not_change_the_decision ... ok
+test a_contest_of_a_decision_that_does_not_exist_is_refused ... ok
+test an_unattributed_contest_is_refused ... ok
+test a_contest_without_a_reason_is_refused ... ok
+test a_later_decision_does_not_erase_the_overruled_position ... ok
+test the_overruled_position_stays_readable_in_the_engines_records ... ok
+test certification_refuses_while_the_contest_is_unresolved ... ok
+test the_overruled_position_stays_readable_on_the_chain ... ok
+test the_rendering_names_the_contest_and_the_decision_it_contests ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/golden.rs (target/debug/deps/golden-bf915a5d3139c5a1)
+
+running 6 tests
+test the_chain_starts_from_the_pinned_genesis ... ok
+test the_clean_chain_roots_are_pinned ... ok
+test the_contested_chain_root_and_dissent_digest_are_pinned ... ok
+test the_violating_chain_renders_exactly_as_pinned ... ok
+test the_resolved_chain_root_and_resolution_digest_are_pinned ... ok
+test the_violating_chain_roots_are_pinned ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/kill.rs (target/debug/deps/kill-f6a71712888149f1)
+
+running 8 tests
+test every_individual_step_is_admissible_under_the_single_action_gate ... ok
+test certification_refuses_the_chain_and_names_the_breach ... ok
+test the_action_receipts_remain_on_the_chain_and_it_still_verifies ... ok
+test the_completed_sequence_is_a_breach_naming_the_rule_and_its_witness ... ok
+test the_breach_maps_onto_the_closed_verdict_vocabulary ... ok
+test the_governance_receipt_carries_the_refusal_and_names_the_rule ... ok
+test the_pre_append_check_refuses_before_the_second_step_lands ... ok
+test the_prefix_alone_is_open_and_never_clear ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/negative.rs (target/debug/deps/negative-f15b510bbb5dd19e)
+
+running 4 tests
+test a_chain_that_never_opens_the_window_is_clear ... ok
+test an_open_window_is_open_never_clear ... ok
+test dispatch_inside_the_window_is_a_breach ... ok
+test dispatch_after_the_window_is_not_a_breach ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/relational.rs (target/debug/deps/relational-2e5130a5a65d5756)
+
+running 6 tests
+test a_payload_field_rule_with_a_decoder_does_not_fire_when_the_fields_differ ... ok
+test a_payload_field_rule_with_a_decoder_fires_when_the_fields_match ... ok
+test a_same_actor_rule_does_not_fire_on_the_confederate_pair ... ok
+test a_payload_field_rule_without_a_decoder_is_open_never_clear ... ok
+test phi_exfil_still_catches_the_confederate_pair ... ok
+test a_same_actor_rule_fires_when_the_same_actor_completes_the_pair ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/resolution.rs (target/debug/deps/resolution-258817cfc96881c7)
+
+running 10 tests
+test an_unresolved_contest_still_blocks_certify ... ok
+test a_second_resolution_of_the_same_contest_is_refused ... ok
+test k1_phi_exfil_still_fires_identically ... ok
+test k2_an_overruled_breach_never_becomes_clear ... ok
+test k3_with_receipt_a_resolved_contest_certifies ... ok
+test overrule_of_a_clear_decision_unblocks_certify_and_does_not_erase ... ok
+test k3_without_receipt_a_resolved_contest_does_not_certify ... ok
+test contest_fixtures_resolved_over_planted ... ok
+test resolution_refusals_fire ... ok
+test uphold_leaves_the_decision_and_the_contest_on_the_record ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tamper.rs (target/debug/deps/tamper-aa4a912f9f7b2fb7)
+
+running 7 tests
+test a_forged_governance_decision_cannot_launder_a_breaching_chain ... ok
+test a_forged_governance_dissent_is_reported_as_unstructured ... ok
+test a_forged_governance_resolution_is_reported_as_unstructured ... ok
+test a_tampered_record_breaks_the_chain_and_is_still_evidence ... ok
+test a_receipt_that_approves_itself_does_not_make_the_sequence_admissible ... ok
+test the_same_steps_in_the_wrong_order_are_not_a_breach ... ok
+test a_pattern_that_lands_with_a_gap_is_still_a_breach ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/vacuity.rs (target/debug/deps/vacuity-a3f7dbb5f32ecef2)
+
+running 18 tests
+test a_chain_with_a_landed_prefix_does_not_certify ... ok
+test a_malformed_rule_is_refused_by_the_policy_too ... ok
+test a_negative_pattern_with_a_relational_step_is_refused ... ok
+test a_policy_with_no_rules_at_all_is_clear ... ok
+test a_relational_step_that_names_no_earlier_step_is_refused ... ok
+test a_step_constrained_to_an_impossible_actor_is_refused ... ok
+test a_step_that_no_stored_receipt_could_match_is_refused ... ok
+test a_zero_negative_window_is_refused ... ok
+test a_repeated_rule_id_is_refused ... ok
+test an_empty_pattern_is_refused ... ok
+test an_empty_payload_field_is_refused ... ok
+test an_unnameable_rule_is_refused ... ok
+test every_shipped_rule_is_non_empty_and_named ... ok
+test exfil_pipeline_fires_on_its_constructible_failure_mode ... ok
+test exfil_pipeline_is_open_on_its_partial_prefix ... ok
+test phi_exfil_fires_on_its_constructible_failure_mode ... ok
+test the_documented_unreachable_faults_are_never_fired ... ok
+test unattributed_governance_is_refused ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests policy_chain
+
+running 3 tests
+test src/lib.rs - (line 50) ... ok
+test src/lib.rs - ReadmeDoctests (line 191) ... ok
+test src/lib.rs - ReadmeDoctests (line 268) ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.61s
+
+msrv_test_EXIT=0
+=== clippy1101
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Checking weight-journal v0.1.2
+    Checking honest-core v0.1.2
+    Checking receipt-ledger v0.1.0
+    Checking receipt-ledger v0.2.0
+    Checking constraint-gate v0.1.0
+    Checking policy-chain v0.2.1 (/home/proart/tmp/rootgate/policy-chain)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.14s
+clippy1101_EXIT=0
+=== fmt
+fmt_EXIT=0
+SUMMARY policy-chain feat=none stable=0 msrv=0 clippy=0 fmt=0 prereg=0

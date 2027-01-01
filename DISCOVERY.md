@@ -170,6 +170,9 @@ discipline, applied to governance).
    `DecisionRefMismatch` live and dissent reasons chain-resident.
    **0.2.0:** still [design]. Decode rides receipt-ledger 0.2; this crate
    stays on published receipt-ledger 0.1.0.
+   **0.2.1:** `PolicyEngine::from_image` decodes through receipt-ledger
+   0.2.0 `Ledger::from_bytes` and resumes `evaluate`. Reconstructing
+   governance payload bytes from the image stays [design].
 4. Contest resolution (remission/amendment) — stage 1 has none, declared.
    **0.2.0:** Uphold and Overrule-with-reason ship, both receipted. An
    overrule never turns a Breach into Clear.

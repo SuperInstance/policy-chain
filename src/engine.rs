@@ -22,7 +22,7 @@ use std::sync::Arc;
 
 use constraint_gate::Proposal;
 use honest_core::{Cert, Digest, Value, Verdict};
-use receipt_ledger::{digest_hex, payload_sha256, Ledger, PushError, Receipt};
+use receipt_ledger::{digest_hex, payload_sha256, DecodeError, Ledger, PushError, Receipt};
 
 use crate::governance::{
     encode_dissent_payload, encode_resolution_payload, encode_verdict_payload, DissentResolution,
@@ -244,6 +244,49 @@ impl core::fmt::Display for ResolutionError {
 
 impl std::error::Error for ResolutionError {}
 
+/// Why an exported chain image could not become an engine.
+///
+/// A successful decode is not one of these faults, and it is not an anchor
+/// check either. Decode reads the image. Anchor verification is a separate
+/// call on the decoded ledger.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ImageError {
+    /// The governance actor or the rule set was refused.
+    Policy(PolicyError),
+    /// The image failed strict decode. A record fault names the exact index.
+    Decode(DecodeError),
+}
+
+impl ImageError {
+    /// The record index this fault names, when decode named one.
+    ///
+    /// Header faults and policy faults name no record index.
+    pub fn record_index(self) -> Option<usize> {
+        match self {
+            Self::Policy(_) => None,
+            Self::Decode(err) => err.record_index(),
+        }
+    }
+}
+
+impl core::fmt::Display for ImageError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Policy(err) => write!(f, "{err}"),
+            Self::Decode(err) => write!(f, "{err}"),
+        }
+    }
+}
+
+impl std::error::Error for ImageError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Policy(err) => Some(err),
+            Self::Decode(err) => Some(err),
+        }
+    }
+}
+
 /// A chain that passed certification.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Certification {
@@ -323,6 +366,30 @@ impl PolicyEngine {
             payload_decoder: None,
             field_reader: None,
         })
+    }
+
+    /// Decode an exported chain image and resume evaluation on it.
+    ///
+    /// The image is read by [`Ledger::from_bytes`]. A successful decode means
+    /// the image is internally consistent. It is not an anchor check, and it
+    /// is not a plain OK. Call [`Ledger::verify`] on [`PolicyEngine::ledger`]
+    /// with an anchor read out of band. Without an anchor, report that check
+    /// as `OK-UNANCHORED`.
+    ///
+    /// The decoded engine holds the chain and the caller-supplied rules. Rule
+    /// ids on the verdict are those caller-supplied ids. The image does not
+    /// store governance payload bytes, so this engine starts with no
+    /// in-memory decision, dissent, or resolution records, the same way
+    /// [`PolicyEngine::with_ledger`] does. [`PolicyEngine::evaluate`] can
+    /// resume. A contest of a decision this engine did not write is refused
+    /// with [`DissentError::UnknownDecision`].
+    pub fn from_image(
+        actor: &'static str,
+        rules: Vec<PolicyRule>,
+        image: &[u8],
+    ) -> Result<Self, ImageError> {
+        let ledger = Ledger::from_bytes(image).map_err(ImageError::Decode)?;
+        Self::with_ledger(actor, rules, ledger).map_err(ImageError::Policy)
     }
 
     /// Install a caller-supplied decoder from payload digest to payload

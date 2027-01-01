@@ -22,15 +22,16 @@
 //! contest. The original decision stands. The contest remains on the
 //! record. Uphold and Overrule are both receipted beside that decision.
 //!
-//! Decoding an exported chain image is not shipped in this stage: a decoded
-//! rule id cannot be a `&'static str`, and the closed certificate vocabulary
-//! honest-core uses carries rule ids as static strings. Decode of exported
-//! chain images rides receipt-ledger 0.2 and stays [design] here. The
-//! engine therefore keeps the bytes it wrote and can re-derive them, which
-//! is what [`verdict_payload_is_intact`], [`dissent_payload_is_intact`] and
-//! [`resolution_payload_is_intact`] check. A caller who already holds the
+//! An exported chain image can be decoded and evaluated. The image stores
+//! receipt digests, not these payload bytes, so a decoded engine does not
+//! recover the decision, dissent, or resolution records it did not write.
+//! Rule ids on a resumed verdict stay the caller-supplied rule ids. The
+//! engine that wrote the records keeps the bytes and can re-derive them,
+//! which is what [`verdict_payload_is_intact`], [`dissent_payload_is_intact`]
+//! and [`resolution_payload_is_intact`] check. A caller who already holds the
 //! payload bytes may install a decoder hook on the engine; that hook is
-//! not a chain-image decoder.
+//! not a chain-image decoder. Reconstructing governance records from a
+//! decoded image stays [design].
 //!
 //! The underlying chain domain belongs to `receipt-ledger`, by design: this
 //! crate adds governance on top of that chain, it does not build a second

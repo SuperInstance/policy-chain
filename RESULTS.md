@@ -1,3 +1,103 @@
+# policy-chain 0.2.1 — RESULTS
+
+## 0.2.1 pre-registration
+
+PRE-REGISTRATION-0.2.1.md sha256 `49c42e03206a27929b196335cc11544d5e38e0e54a75ad2257f93b7f0438db6d`, frozen 2027-01-01T03:48:29Z **before** the first `cargo test` of this candidate. Hash re-checked after the runs: unchanged. The kills were not re-tuned.
+
+The 0.2.0 file PRE-REGISTRATION.md stayed byte-identical, sha256 `259d606c5245d99204804eaed2db446f16845a23c5e61ebb8ee030d803830bab`.
+
+0.2.0 and 0.1.0 results below stay as measured. 0.2.1 measurements are in this section.
+
+## [measured] 0.2.1 kills
+
+**K0 — existing 92/92 re-fire identically.** The ten published integration test files, `tests/common/mod.rs`, `src/rule.rs`, `src/policy.rs`, and `src/verdict.rs` stayed byte-identical to the published 0.2.0 extract. The pre-existing suite passed **92/92** on stable 1.99.1 and **92/92** on MSRV 1.70.0. Golden roots did not move.
+
+**K1 — PHI-EXFIL fires identically on a decoded chain.** constraint-gate admitted both steps. The decoded completed chain was `Breach { rule_id: "PHI-EXFIL", witness: [0, 1] }`. The decoded prefix was `Open { matched_prefix: 1 }`, never Clear. Printed `1/1`.
+
+**K2 — an overruled breach never becomes Clear after decode.** The decoded chain stayed `Breach { rule_id: "PHI-EXFIL", witness: [0, 1] }`. Positions 0 and 1 still held the action receipts. The dissent receipt stayed on the chain. `certify` refused `UnstructuredDecision` at the decision position. Printed `1/1`.
+
+**K3 — tampered image refused at the exact record index.** Seed `0xC0DEC0DE02100D21`, 64 trials, one bit flipped inside a record body.
+
+**refused-at-exact-index / 64 = 64/64**
+
+Header faults with no record index: bad magic, short header, one trailing byte. **3/3**.
+
+**K4 — a consistently rewritten image fails WITH the anchor and is OK-UNANCHORED without.**
+
+| arm | measured |
+|---|---|
+| rewritten image decode | **1/1** |
+| `verify(Some(&original_anchor))` refused | **1/1** |
+| `verify(None)` reported `OK-UNANCHORED` | **1/1** |
+
+The honest decoded image verified against the original anchor.
+
+## [measured] 0.2.1 capabilities
+
+- `PolicyEngine::from_image` decodes through receipt-ledger 0.2.0 `Ledger::from_bytes` and resumes `evaluate`.
+- `ImageError::record_index` forwards the receipt-ledger record index.
+- A decoded prefix can `record` the missing dispatch and then evaluate to Breach.
+- `contest` of a decoded decision returns `UnknownDecision`. `resolve` of a decoded dissent returns `UnknownDissent`.
+- A payload-field rule on a decoded chain, with no decoder hook, stayed `Open` and never `Clear`.
+- An honest image round-trips: decoded `to_bytes` equals the exported image.
+
+## [measured] 0.2.1 test counts
+
+`cargo test --locked` (stable cargo 1.99.1 / rustc 1.99.1) — **102 tests, 0 failed, 0 ignored**:
+
+| target | tests |
+|---|---|
+| `src/lib.rs` unit tests | 11 |
+| `tests/clean.rs` | 7 |
+| `tests/decode.rs` | 9 |
+| `tests/determinism.rs` | 4 |
+| `tests/dissent.rs` | 9 |
+| `tests/golden.rs` | 6 |
+| `tests/kill.rs` | 8 |
+| `tests/negative.rs` | 4 |
+| `tests/relational.rs` | 6 |
+| `tests/resolution.rs` | 10 |
+| `tests/tamper.rs` | 7 |
+| `tests/vacuity.rs` | 18 |
+| doctests | 3 |
+| **total** | **102** |
+
+The pre-existing 92 are included in that 102. The rise is 9 decode tests and 1 README doctest. The same 102 pass under `cargo +1.70.0 test --locked`.
+
+## [measured] 0.2.1 gates
+
+| gate | command | result |
+|---|---|---|
+| tests (stable) | `cargo test --locked` | PASS — 102/102 |
+| tests (MSRV) | `cargo +1.70.0 test --locked` | PASS — 102/102 |
+| lock integrity | Cargo.lock sha256 `228cfb944fbfeed8b745468b423fbc610ee62eb9e6eca23247f3ca258bcd3458`, lock version 3 | honest-core stays 0.1.2; policy-chain resolves receipt-ledger 0.2.0 |
+| clippy | `cargo +1.101.0 clippy --all-targets --locked -- -D warnings` | PASS |
+| formatting | `cargo fmt --check` | PASS |
+
+An unlocked MSRV resolve picked honest-core 0.1.4. The lock was then pinned back to honest-core 0.1.2 before the locked gates. `[measured]`
+
+The lock also contains receipt-ledger 0.1.0, because constraint-gate 0.1.0 still depends on it. policy-chain's own API uses receipt-ledger 0.2.0. `[measured]`
+
+## [measured] Blast radius — niche-lineage
+
+Published niche-lineage 0.1.0 pins `policy-chain = "=0.1.0"`. That pin was not edited.
+
+- Scratch copy, pin left at `=0.1.0`, `[patch.crates-io]` of this candidate: cargo reported the patch unused. `cargo tree -i policy-chain` showed registry `policy-chain v0.1.0`. The suite stayed **14/14**. That run does **not** re-gate the candidate.
+- Scratch copy, policy-chain pin lifted to `0.2.1`, receipt-ledger pin left at `=0.1.0`: compile failed. `PolicyEngine::record` expected receipt-ledger 0.2.0 `Receipt`; the consumer still held a receipt-ledger 0.1.0 `Receipt`.
+- Scratch copy, policy-chain pin lifted to `0.2.1`, and the receipt-ledger requirement widened to `0.2.0` only in scratch copies of niche-lineage and the sibling crates that carry receipt-ledger types: `cargo tree -i policy-chain` showed this candidate. `cargo test` **14/14** on stable and **14/14** on 1.70.0. K-LOW and K-HIGH held.
+
+Published niche-lineage keeps resolving policy-chain 0.1.0 until its pin moves. Moving that pin also requires the receipt-ledger types on the consumer side to be the same receipt-ledger version policy-chain 0.2.1 uses. `[measured]`
+
+## [design] What 0.2.1 does not do
+
+- Governance payload bytes are not in the exported image. A decoded engine does not reconstruct decisions, dissents, or resolutions. `contest` and `resolve` of that history stay refused.
+- A successful decode is not an anchor check. Without an anchor, verify is `OK-UNANCHORED`.
+- `DecisionRefMismatch` stays unreachable: this stage still does not read an externally supplied dissent payload.
+- Case-law retrieval, timestamp-monotonicity enforcement, and verdict-matching steps stay deferred.
+- constraint-gate stays published 0.1.0. This candidate does not bump it.
+
+---
+
 # policy-chain 0.2.0 — RESULTS
 
 ## 0.2.0 pre-registration

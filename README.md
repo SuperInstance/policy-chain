@@ -99,6 +99,61 @@ fn main() {
 }
 ```
 
+A later process can read that chain back from the bytes the ledger exported.
+The read checks that the image is internally consistent. It does not check
+an anchor. Keep the anchor separately, and treat a check with no anchor as
+`OK-UNANCHORED`.
+
+```rust
+use policy_chain::{PatternStep, PolicyEngine, PolicyRule, SequencePattern, SequenceVerdict};
+use receipt_ledger::{payload_sha256, Hlc, Receipt, Verdict};
+
+let rule = PolicyRule::new(
+    "PHI-EXFIL",
+    SequencePattern::new(vec![
+        PatternStep::new("read-patient-record").unwrap(),
+        PatternStep::new("dispatch-external").unwrap(),
+    ])
+    .unwrap(),
+)
+.unwrap();
+
+let mut engine = PolicyEngine::new("governance-bot", vec![rule.clone()]).unwrap();
+let ts = Hlc::new(1_700_000_000_000, 0).unwrap().0;
+engine
+    .record(Receipt::new(
+        "clinic-bot",
+        "read-patient-record",
+        payload_sha256(b"chart-17"),
+        Verdict::Accept,
+        ts,
+        None,
+    ))
+    .unwrap();
+engine
+    .record(Receipt::new(
+        "clinic-bot",
+        "dispatch-external",
+        payload_sha256(b"payload-42"),
+        Verdict::Accept,
+        ts + 1,
+        None,
+    ))
+    .unwrap();
+
+let image = engine.ledger().to_bytes();
+let anchor = engine.ledger().anchor();
+let decoded = PolicyEngine::from_image("governance-bot", vec![rule], &image).unwrap();
+assert!(decoded.ledger().verify(Some(&anchor)).is_ok());
+match decoded.evaluate() {
+    SequenceVerdict::Breach { rule_id, witness } => {
+        assert_eq!(rule_id, "PHI-EXFIL");
+        assert_eq!(witness, vec![0, 1]);
+    }
+    other => panic!("expected a breach, got {other:?}"),
+}
+```
+
 ## What the engine writes
 
 Every ruling is written onto the chain as a **governance decision**, beside
@@ -146,10 +201,11 @@ fixed number of chain records. While that window is still open, the chain is
   match forbids nothing.
 - **No rule that fires on everything.** An empty pattern would match every
   chain, including the empty one, so it is refused too.
-- **No reading of exported chain images.** The engine keeps the bytes it
-  wrote, which is enough to keep a ruling, its contest and its resolution
-  readable. Decode of an exported image rides a later receipt-ledger and is
-  not shipped here.
+- **A decoded image does not recover governance payload bytes.** The chain
+  stores digests. A process that reads the image back can resume the
+  sequence check and can append new receipts. It cannot contest or settle a
+  decision it did not write, because the reason bytes are not in the image.
+  A successful read is not an anchor check.
 - **No laundering of a breach.** An overrule records disagreement. It does
   not rewrite the chain's verdict.
 - **No claim that the shipped rules are anything more than stipulated.** The
@@ -158,8 +214,8 @@ fixed number of chain records. While that window is still open, the chain is
 
 ## Dependencies
 
-`receipt-ledger`, `constraint-gate` and `honest-core` — all from the same
-family, all resolved by version. No other dependencies.
+`receipt-ledger` 0.2.0, `constraint-gate` 0.1.0 and `honest-core` 0.1.2 —
+all from the same family, all resolved by version. No other dependencies.
 
 ## License
 

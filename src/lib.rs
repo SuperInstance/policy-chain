@@ -96,10 +96,10 @@
 //!
 //! ## Composition (not duplication)
 //!
-//! - `receipt-ledger 0.1.0` (by version): the `Ledger` and `Receipt` this
+//! - `receipt-ledger 0.2.0` (by version): the `Ledger` and `Receipt` this
 //!   crate records on — the domain-separated SHA-256 chain, its verifier, its
-//!   canonical export image. The chain mechanism is theirs; this crate adds
-//!   governance on top of it, not a second chain.
+//!   canonical export image, and `Ledger::from_bytes`. The chain mechanism is
+//!   theirs; this crate adds governance on top of it, not a second chain.
 //! - `honest-core 0.1.2` (by version): the closed `Verdict` and `Refusal`
 //!   vocabulary this crate's three-valued verdict maps onto, and the typed
 //!   `Cert` whose `rule` field names the rule that was violated.
@@ -114,10 +114,12 @@
 //! - It ships no rule that could not fire and no rule that fires on
 //!   everything: the constructors refuse both, and every shipped rule has a
 //!   constructible failure mode with a test that fires it.
-//! - It does not read an exported chain image back. The engine keeps the
-//!   bytes it wrote. A caller who already holds payload bytes may install a
-//!   decoder hook; decode of exported chain images rides receipt-ledger 0.2
-//!   and stays [design] here.
+//! - It reads an exported chain image back through `Ledger::from_bytes` and
+//!   resumes `evaluate` on the decoded chain. A successful decode is internal
+//!   consistency, not an anchor check. Governance payload bytes are not in
+//!   the image, so a decoded engine does not recover the decisions it did
+//!   not write. A caller who already holds payload bytes may install a
+//!   decoder hook; that hook is not a chain-image decoder.
 //! - An overrule never turns a Breach into Clear. The Breach witness stays
 //!   on the chain.
 //! - The rules it ships are **seeded statutes**, stipulated at construction.
@@ -134,7 +136,7 @@ pub mod rule;
 pub mod verdict;
 
 pub use engine::{
-    Certification, CertificationFault, DissentError, PolicyEngine, ResolutionError,
+    Certification, CertificationFault, DissentError, ImageError, PolicyEngine, ResolutionError,
     CERTIFICATION_CERT_KIND, CERTIFICATION_CERT_UNIT,
 };
 pub use governance::{
@@ -152,7 +154,9 @@ pub use verdict::{SequenceVerdict, BREACH_CERT_KIND, BREACH_CERT_UNIT};
 
 pub use constraint_gate::Proposal;
 pub use honest_core::{Anchor, Cert, Digest, Outcome, Refusal, Value, Verdict};
-pub use receipt_ledger::{digest_hex, payload_sha256, Hlc, Ledger, PushError, Receipt};
+pub use receipt_ledger::{
+    digest_hex, payload_sha256, DecodeError, Hlc, Ledger, PushError, Receipt,
+};
 
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]
