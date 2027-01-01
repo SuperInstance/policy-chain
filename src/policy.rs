@@ -9,11 +9,19 @@
 //! become something that is not allowed?", and the answer can be `Breach`
 //! even when every action on the chain passed the single-action gate on its
 //! own.
+//!
+//! Payload-field relations need bytes the chain itself does not store
+//! (receipt-ledger 0.1.0 carries digests only). `Policy::evaluate` therefore
+//! runs with no decoder: a payload-field rule whose action-kind prefix has
+//! landed is `Open`, never `Clear`. The engine's decoder hook supplies the
+//! bytes when the caller has them.
 
 use constraint_gate::Proposal;
 use receipt_ledger::Ledger;
 
-use crate::rule::{scan, ChainItem, PolicyRule};
+use crate::rule::{
+    scan, scan_negative, ChainItem, NegativeResult, PolicyRule, ScanHooks, ScanResult,
+};
 use crate::verdict::SequenceVerdict;
 
 /// Why a policy could not be constructed.
@@ -86,8 +94,20 @@ impl Policy {
     /// A known violation dominates a partial match, the same way a violated
     /// hard constraint dominates an undecidable one at the single-action
     /// gate: the violation is the stronger, more informative fact.
+    ///
+    /// This entry point installs no payload decoder. A payload-field rule
+    /// whose action-kind prefix has landed is therefore `Open`.
     pub fn evaluate(&self, ledger: &Ledger) -> SequenceVerdict {
-        self.evaluate_items(&items_of(ledger))
+        self.evaluate_items(&items_of(ledger), ScanHooks::none())
+    }
+
+    /// Fold the chain with caller-supplied payload hooks.
+    pub(crate) fn evaluate_with_hooks(
+        &self,
+        ledger: &Ledger,
+        hooks: ScanHooks<'_>,
+    ) -> SequenceVerdict {
+        self.evaluate_items(&items_of(ledger), hooks)
     }
 
     /// Ask what the chain would become if `proposal` were appended.
@@ -97,6 +117,16 @@ impl Policy {
     /// still never rewrites what is already recorded — this only answers a
     /// question, it changes nothing.
     pub fn check_proposal(&self, ledger: &Ledger, proposal: &Proposal) -> SequenceVerdict {
+        self.check_proposal_with_hooks(ledger, proposal, ScanHooks::none())
+    }
+
+    /// Pre-append reading with caller-supplied payload hooks.
+    pub(crate) fn check_proposal_with_hooks(
+        &self,
+        ledger: &Ledger,
+        proposal: &Proposal,
+        hooks: ScanHooks<'_>,
+    ) -> SequenceVerdict {
         let mut items = items_of(ledger);
         items.push(ChainItem {
             seq: ledger.len() as u64,
@@ -104,21 +134,47 @@ impl Policy {
             action_kind: proposal.action_kind,
             payload_digest: proposal.digest(),
         });
-        self.evaluate_items(&items)
+        self.evaluate_items(&items, hooks)
     }
 
-    fn evaluate_items(&self, items: &[ChainItem]) -> SequenceVerdict {
+    fn evaluate_items(&self, items: &[ChainItem], hooks: ScanHooks<'_>) -> SequenceVerdict {
         let mut open: Option<(&'static str, usize)> = None;
         for rule in self.rules() {
-            let found = scan(rule.pattern(), items);
-            if found.complete {
-                return SequenceVerdict::Breach {
-                    rule_id: rule.id(),
-                    witness: found.positions,
-                };
+            if let Some(negative) = rule.negative_pattern() {
+                match scan_negative(negative, items) {
+                    NegativeResult::Breach { witness } => {
+                        return SequenceVerdict::Breach {
+                            rule_id: rule.id(),
+                            witness,
+                        };
+                    }
+                    NegativeResult::Open => {
+                        if open.is_none() {
+                            open = Some((rule.id(), 1));
+                        }
+                    }
+                    NegativeResult::Clear => {}
+                }
+                continue;
             }
-            if open.is_none() && !found.positions.is_empty() {
-                open = Some((rule.id(), found.positions.len()));
+            match scan(rule.pattern(), items, hooks) {
+                ScanResult::Complete { positions } => {
+                    return SequenceVerdict::Breach {
+                        rule_id: rule.id(),
+                        witness: positions,
+                    };
+                }
+                ScanResult::Prefix { positions } => {
+                    if open.is_none() && !positions.is_empty() {
+                        open = Some((rule.id(), positions.len()));
+                    }
+                }
+                ScanResult::Undecoded { matched_prefix } => {
+                    if open.is_none() && matched_prefix >= 1 {
+                        open = Some((rule.id(), matched_prefix));
+                    }
+                }
+                ScanResult::Empty => {}
             }
         }
         match open {

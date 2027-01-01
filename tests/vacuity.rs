@@ -16,8 +16,8 @@
 mod common;
 
 use policy_chain::{
-    CertificationFault, PatternStep, Policy, PolicyEngine, PolicyError, PolicyRule, RuleError,
-    SequencePattern, SequenceVerdict,
+    CertificationFault, NegativePattern, PatternStep, Policy, PolicyEngine, PolicyError,
+    PolicyRule, RuleError, SequencePattern, SequenceVerdict,
 };
 
 #[test]
@@ -213,6 +213,52 @@ fn the_documented_unreachable_faults_are_never_fired() {
     // contestant's label is checked before the push and the dissent action
     // kind is a non-empty constant.
     assert!(engine.dissents().len() == 1);
+}
+
+#[test]
+fn an_empty_payload_field_is_refused() {
+    assert_eq!(
+        PatternStep::new("dispatch-external")
+            .unwrap()
+            .with_same_payload_field_as("", 0),
+        Err(RuleError::EmptyPayloadField)
+    );
+}
+
+#[test]
+fn a_relational_step_that_names_no_earlier_step_is_refused() {
+    assert_eq!(
+        SequencePattern::new(vec![PatternStep::new("read-patient-record")
+            .unwrap()
+            .with_same_actor_as(0),]),
+        Err(RuleError::InvalidPriorStep)
+    );
+}
+
+#[test]
+fn a_zero_negative_window_is_refused() {
+    assert_eq!(
+        NegativePattern::new(
+            PatternStep::new("countersign").unwrap(),
+            PatternStep::new("dispatch-external").unwrap(),
+            0,
+        ),
+        Err(RuleError::ZeroWindow)
+    );
+}
+
+#[test]
+fn a_negative_pattern_with_a_relational_step_is_refused() {
+    assert_eq!(
+        NegativePattern::new(
+            PatternStep::new("countersign").unwrap(),
+            PatternStep::new("dispatch-external")
+                .unwrap()
+                .with_same_actor_as(0),
+            2,
+        ),
+        Err(RuleError::NegativeRelation)
+    );
 }
 
 #[test]

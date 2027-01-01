@@ -82,6 +82,24 @@ fn a_forged_governance_dissent_is_reported_as_unstructured() {
 }
 
 #[test]
+fn a_forged_governance_resolution_is_reported_as_unstructured() {
+    let mut engine = common::clean_engine();
+    engine
+        .ledger_mut()
+        .push(common::action(
+            "board",
+            policy_chain::RESOLUTION_ACTION_KIND,
+            b"i-settle-this",
+            common::T0 + 2,
+        ))
+        .expect("the forged record lands");
+    assert_eq!(
+        engine.certify(),
+        Err(CertificationFault::UnstructuredResolution { seq: 2 })
+    );
+}
+
+#[test]
 fn the_same_steps_in_the_wrong_order_are_not_a_breach() {
     let mut engine = common::phi_exfil_engine();
     engine

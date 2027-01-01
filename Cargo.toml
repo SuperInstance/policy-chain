@@ -13,7 +13,7 @@
 edition = "2021"
 rust-version = "1.70"
 name = "policy-chain"
-version = "0.1.0"
+version = "0.2.0"
 build = false
 publish = true
 autolib = false
@@ -21,7 +21,7 @@ autobins = false
 autoexamples = false
 autotests = false
 autobenches = false
-description = "Sequence-aware governance over receipt chains: rules over action sequences, dissent preservation, governance receipts. A violating SEQUENCE is caught even when every individual step is admissible."
+description = "Sequence-aware governance over receipt chains: rules over action sequences, dissent preservation, contest resolution, relational and negative patterns. A violating SEQUENCE is caught even when every individual step is admissible."
 homepage = "https://crates.io/crates/policy-chain"
 documentation = "https://docs.rs/policy-chain"
 readme = "README.md"
@@ -62,6 +62,18 @@ path = "tests/golden.rs"
 [[test]]
 name = "kill"
 path = "tests/kill.rs"
+
+[[test]]
+name = "negative"
+path = "tests/negative.rs"
+
+[[test]]
+name = "relational"
+path = "tests/relational.rs"
+
+[[test]]
+name = "resolution"
+path = "tests/resolution.rs"
 
 [[test]]
 name = "tamper"

@@ -1,3 +1,119 @@
+# policy-chain 0.2.0 — RESULTS
+
+## 0.2.0 pre-registration
+
+PRE-REGISTRATION.md sha256 `259d606c5245d99204804eaed2db446f16845a23c5e61ebb8ee030d803830bab`, frozen 2027-01-01T01:37:46Z **before** the first `cargo test` of this candidate. Hash re-checked after the runs: unchanged. The kills were not re-tuned.
+
+0.1.0 results below stay as measured on 2026-12-30. 0.2.0 measurements are in this section.
+
+## [measured] 0.2.0 kills
+
+**K1 — PHI-EXFIL fires identically.** Re-fired on the 0.1.0 control. Completed chain `Breach { rule_id: "PHI-EXFIL", witness: [0, 1] }`. Prefix alone `Open { matched_prefix: 1 }`. `tests/kill.rs` 8/8 and `tests/resolution.rs::k1_phi_exfil_still_fires_identically`. 0.1.0 golden roots and `VIOLATING_RENDER` did not move.
+
+**K2 — an overruled breach NEVER becomes Clear.** Violating chain, Breach decision, contest, Overrule-with-reason, resolution receipt present. `evaluate()` stayed `Breach { rule_id: "PHI-EXFIL", witness: [0, 1] }`. Original decision stayed Breach. Positions 0 and 1 still hold the action receipts. Dissent and resolution receipts stayed on the chain. `certify` refused `CertificationFault::Breach`. `tests/resolution.rs::k2_an_overruled_breach_never_becomes_clear`.
+
+**K3 — a resolved-contest fixture certifies ONLY with the resolution receipt present.**
+
+| arm | measured |
+|---|---|
+| K3-WITH Uphold, receipt present | `certify` Ok |
+| K3-WITHOUT Uphold, then resolution `action_kind` overwritten | `MissingResolutionReceipt` |
+| unresolved contest, no resolution | `UnresolvedDissent` |
+
+## [measured] Contest two-number
+
+Planted contest fixtures: **6**. Resolved, as frozen: resolve succeeded, contest reports resolved, matching `governance-resolution` receipt still present.
+
+**resolved / planted = 3/6**
+
+| id | fixture | resolved? | certify |
+|---|---|---|---|
+| C1 | clean contest, no resolution | no | `UnresolvedDissent` |
+| C2 | clean contest, Uphold, receipt present | yes | Ok |
+| C3 | clean contest, Overrule, receipt present | yes | Ok |
+| C4 | breach contest, Overrule, receipt present | yes | `Breach` (never Clear) |
+| C5 | C2, resolution `action_kind` overwritten | no | `MissingResolutionReceipt` |
+| C6 | C3, resolution `action_kind` overwritten | no | `MissingResolutionReceipt` |
+
+Printed by `tests/resolution.rs::contest_fixtures_resolved_over_planted`: `contest fixtures resolved/planted: 3/6`.
+
+## [measured] New capabilities
+
+- `PolicyEngine::resolve` writes `governance-resolution` (payload tag `PCRS1`). Uphold and Overrule both require a non-empty reason. Both receipts carry `Verdict::Inconclusive`. The original decision stands.
+- `DissentResolution` gained `Upheld` and `Overruled`. `Unresolved` is unchanged. The enum stays `Copy`. Reasons live on `GovernanceResolution`.
+- Relational constructors: `PatternStep::with_same_actor_as`, `PatternStep::with_same_payload_field_as`. Existing `PatternStep::new` / `SequencePattern::new` unchanged.
+- Negative constructor: `NegativePattern::new` and `PolicyRule::negative`. Window of 0 refused.
+- Caller-supplied hooks: `set_payload_decoder`, `set_payload_field_reader`. Without them, a payload-field rule whose action-kind prefix has landed is `Open`, never `Clear`.
+- Same-actor rule: confederate pair (`clinic-bot` read, `auditor` dispatch) is Open, not Breach. Same actor pair Breaches. Actor-free PHI-EXFIL still Breaches the confederate pair.
+- Negative rule `dispatch-external` must NOT follow `countersign` within 2 steps: dispatch on the next record Breaches; two unrelated records then dispatch is Clear; countersign alone is Open.
+
+## [measured] 0.2.0 goldens
+
+Pinned from a real run on 2027-01-01. 0.1.0 pins did not move.
+
+| what | value |
+|---|---|
+| resolved contested chain root after Uphold | `7b4f5bf22685ebed1c72d75fec1c4f3fcd2189e9b1e6f5028920d61188e01abc` |
+| Uphold resolution payload digest | `43296100808e2bbfc73395f9b0d97d1d3b6e1552711de153711cea126c694be4` |
+
+The contested unresolved root `df420fdfc8977ee1d631fad77922560d538c8c288a1e96f639f8c6fb73592caf` and dissent digest `20e43dde569db08ca9e31fb74b60478a4b20e990bf8b584780725452a215abd0` are unchanged: the unresolved fixture still stops before any resolution receipt.
+
+## [measured] 0.2.0 test counts
+
+`cargo test --locked` (stable cargo 1.99.1 / rustc 1.99.1) — **92 tests, 0 failed, 0 ignored**:
+
+| target | tests |
+|---|---|
+| `src/lib.rs` unit tests | 11 |
+| `tests/clean.rs` | 7 |
+| `tests/determinism.rs` | 4 |
+| `tests/dissent.rs` | 9 |
+| `tests/golden.rs` | 6 |
+| `tests/kill.rs` | 8 |
+| `tests/negative.rs` | 4 |
+| `tests/relational.rs` | 6 |
+| `tests/resolution.rs` | 10 |
+| `tests/tamper.rs` | 7 |
+| `tests/vacuity.rs` | 18 |
+| doctests | 2 |
+| **total** | **92** |
+
+The same 92 pass under `cargo +1.70.0 test --locked`.
+
+0.1.0 was 65/65. The rise is additive tests plus one new unit test and one new golden. No 0.1.0 test was removed or retuned.
+
+## [measured] 0.2.0 gates
+
+| gate | command | result |
+|---|---|---|
+| tests (stable) | `cargo test --locked` | PASS — 92/92 |
+| tests (MSRV) | `cargo +1.70.0 test --locked` | PASS — 92/92 |
+| lock integrity | Cargo.lock sha256 `350ec5f743917f2c962886212da80dcbe5dfeb3b60e9eb999093bc538addcb3b` | honest-core stays 0.1.2 under `--locked` |
+| clippy (stable) | `cargo clippy --all-targets --locked -- -D warnings` | PASS |
+| clippy (CI drift) | `cargo +1.101.0 clippy --all-targets --locked -- -D warnings` | PASS |
+| formatting | `cargo fmt --check` | PASS |
+
+An unlocked `cargo +1.70.0 test` (lockfile moved aside) also passed 92/92, but resolved honest-core 0.1.3. The locked gate is the one that keeps the published composition. `[measured]`
+
+## [measured] Blast radius — niche-lineage
+
+niche-lineage 0.1.0 pins `policy-chain = "=0.1.0"`.
+
+- `[patch.crates-io] policy-chain = { path = candidate }` with the pin left at `=0.1.0`: cargo reported the patch unused. The suite stayed 14/14 against registry policy-chain 0.1.0. That run does **not** re-gate the candidate.
+- Measurement copy: pin lifted to `0.2.0`, same patch, `cargo tree -i policy-chain` showed `policy-chain v0.2.0` at the candidate path. `cargo test` **14/14** on stable and **14/14** on 1.70.0. K-LOW and K-HIGH held. Consumer manifests were restored to `=0.1.0` after the measurement. niche-lineage was not published and its kill was not re-tuned.
+
+Published niche-lineage will keep resolving policy-chain 0.1.0 until its pin moves. `[measured]`
+
+## [design] What 0.2.0 does not do
+
+- Decode of exported chain images stays [design]. receipt-ledger stays published 0.1.0. A sibling lane has receipt-ledger 0.2.0 in flight; this candidate does not depend on it.
+- The decoder hook reads caller-held payload bytes. It does not reconstruct a chain image.
+- Case-law retrieval, timestamp-monotonicity enforcement, and verdict-matching steps stay deferred.
+- `CertificationFault` gained `UnstructuredResolution` and `MissingResolutionReceipt`. Existing fault variants kept their meaning. An external exhaustive match on the 0.1.0 enum would need those new arms; that is the additive 0.2.0 surface.
+- An unlocked MSRV resolve can pick honest-core 0.1.3. Locked builds stay on 0.1.2.
+
+---
+
 # policy-chain 0.1.0 — Stage 1 RESULTS
 
 PRE-REGISTRATION NOTE: the kill below was written into this file BEFORE any

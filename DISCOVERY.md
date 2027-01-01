@@ -152,16 +152,27 @@ discipline, applied to governance).
 
 ## 10. Deferred to stage 2 (each named, none silently dropped)
 
+0.2.0 status is marked beside each item. Unmarked remainder stays deferred.
+
 1. Negative/interleaved patterns ("dispatch WITHOUT a preceding countersign")
    — stage 1 ships positive ordered patterns only; a negative step is a
    different matcher and would need its own vacuity audit.
+   **0.2.0:** `NegativePattern` ships "X must NOT follow Y within k steps",
+   with its own vacuity refusals. Interleaved patterns beyond that window
+   stay deferred.
 2. Relational steps ("same actor as step k") — per-step actor is
    `Option<&str>` only; cross-agent sequences (A reads, B dispatches — the
    confederate case) are caught by default (actor-free steps match anyone),
    but "same actor across steps" is not expressible yet.
+   **0.2.0:** `with_same_actor_as` and `with_same_payload_field_as` ship.
+   Payload-field checks need the caller-supplied decoder hook.
 3. Typed decode/replay of exported ledger images — makes
    `DecisionRefMismatch` live and dissent reasons chain-resident.
+   **0.2.0:** still [design]. Decode rides receipt-ledger 0.2; this crate
+   stays on published receipt-ledger 0.1.0.
 4. Contest resolution (remission/amendment) — stage 1 has none, declared.
+   **0.2.0:** Uphold and Overrule-with-reason ship, both receipted. An
+   overrule never turns a Breach into Clear.
 5. Case-law retrieval (02 §9) — the weak-emergence path.
 6. Timestamp-monotonicity enforcement — origin-receipt's territory; a
    governance chain's HLC words are caller-supplied (the same residual risk

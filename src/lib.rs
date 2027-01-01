@@ -37,8 +37,13 @@
 //! left behind. The decision is not changed by the contest — a contest is a
 //! permission to disagree, not an exercise of power over the record — and
 //! nothing erases the contest: an overruled position stays readable in the
-//! engine's records, on the chain, and in the rendering. A chain with an
-//! outstanding contest does not certify.
+//! engine's records, on the chain, and in the rendering.
+//!
+//! A governance authority may **settle** a contest by Uphold or
+//! Overrule-with-reason. Both outcomes are receipted beside the original
+//! decision, which stands. A resolved contest unblocks certify when the
+//! chain is otherwise certifiable and the resolution receipt is present. An
+//! unresolved contest still blocks. An overrule never launders a breach.
 //!
 //! ## Example
 //!
@@ -109,15 +114,16 @@
 //! - It ships no rule that could not fire and no rule that fires on
 //!   everything: the constructors refuse both, and every shipped rule has a
 //!   constructible failure mode with a test that fires it.
-//! - It ships no mechanism for settling a contest. Every contest therefore
-//!   stands unresolved, and a contested chain does not certify.
 //! - It does not read an exported chain image back. The engine keeps the
-//!   bytes it wrote; a decoded rule id could not be the static string that
-//!   honest-core's certificate vocabulary carries.
+//!   bytes it wrote. A caller who already holds payload bytes may install a
+//!   decoder hook; decode of exported chain images rides receipt-ledger 0.2
+//!   and stays [design] here.
+//! - An overrule never turns a Breach into Clear. The Breach witness stays
+//!   on the chain.
 //! - The rules it ships are **seeded statutes**, stipulated at construction.
 //!   They are not grown out of recorded conflicts, and nothing here claims
 //!   they are.
-
+//!
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
@@ -128,16 +134,20 @@ pub mod rule;
 pub mod verdict;
 
 pub use engine::{
-    Certification, CertificationFault, DissentError, PolicyEngine, CERTIFICATION_CERT_KIND,
-    CERTIFICATION_CERT_UNIT,
+    Certification, CertificationFault, DissentError, PolicyEngine, ResolutionError,
+    CERTIFICATION_CERT_KIND, CERTIFICATION_CERT_UNIT,
 };
 pub use governance::{
-    dissent_payload_is_intact, encode_dissent_payload, encode_verdict_payload,
-    verdict_payload_is_intact, DissentResolution, GovernanceDecision, GovernanceDissent,
-    DECISION_ACTION_KIND, DISSENT_ACTION_KIND, DISSENT_PAYLOAD_TAG, VERDICT_PAYLOAD_TAG,
+    dissent_payload_is_intact, encode_dissent_payload, encode_resolution_payload,
+    encode_verdict_payload, resolution_payload_is_intact, verdict_payload_is_intact,
+    DissentResolution, GovernanceDecision, GovernanceDissent, GovernanceResolution, ResolutionKind,
+    DECISION_ACTION_KIND, DISSENT_ACTION_KIND, DISSENT_PAYLOAD_TAG, RESOLUTION_ACTION_KIND,
+    RESOLUTION_PAYLOAD_TAG, VERDICT_PAYLOAD_TAG,
 };
 pub use policy::{Policy, PolicyError};
-pub use rule::{standard_rules, PatternStep, PolicyRule, RuleError, SequencePattern};
+pub use rule::{
+    standard_rules, NegativePattern, PatternStep, PolicyRule, RuleError, SequencePattern,
+};
 pub use verdict::{SequenceVerdict, BREACH_CERT_KIND, BREACH_CERT_UNIT};
 
 pub use constraint_gate::Proposal;

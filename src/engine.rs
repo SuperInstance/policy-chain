@@ -10,17 +10,27 @@
 //! dissent, bound to the decision's position and the chain head that
 //! decision left behind. Nothing erases it: an overruled contest stays
 //! readable in the engine's records, on the chain, and in the rendering.
+//!
+//! A governance authority may settle a contest by Uphold or
+//! Overrule-with-reason. Both outcomes are receipted beside the original
+//! decision. The decision stands. A resolved contest unblocks certify when
+//! the chain is otherwise certifiable and the resolution receipt is
+//! present. An unresolved contest still blocks. An overrule never launders
+//! a breach.
+
+use std::sync::Arc;
 
 use constraint_gate::Proposal;
 use honest_core::{Cert, Digest, Value, Verdict};
 use receipt_ledger::{digest_hex, payload_sha256, Ledger, PushError, Receipt};
 
 use crate::governance::{
-    encode_dissent_payload, encode_verdict_payload, DissentResolution, GovernanceDecision,
-    GovernanceDissent, DECISION_ACTION_KIND, DISSENT_ACTION_KIND,
+    encode_dissent_payload, encode_resolution_payload, encode_verdict_payload, DissentResolution,
+    GovernanceDecision, GovernanceDissent, GovernanceResolution, ResolutionKind,
+    DECISION_ACTION_KIND, DISSENT_ACTION_KIND, RESOLUTION_ACTION_KIND,
 };
 use crate::policy::{Policy, PolicyError};
-use crate::rule::PolicyRule;
+use crate::rule::{PolicyRule, ScanHooks};
 use crate::verdict::SequenceVerdict;
 
 /// Why a certification was refused.
@@ -36,6 +46,12 @@ pub enum CertificationFault {
     /// A governance-dissent receipt sits on the chain that this engine did
     /// not write.
     UnstructuredDissent {
+        /// The chain position of the unvouched record.
+        seq: u64,
+    },
+    /// A governance-resolution receipt sits on the chain that this engine
+    /// did not write.
+    UnstructuredResolution {
         /// The chain position of the unvouched record.
         seq: u64,
     },
@@ -56,15 +72,26 @@ pub enum CertificationFault {
     },
     /// A contest of a decision stands unresolved.
     ///
-    /// This stage ships no resolution mechanism, so every contest stands
-    /// unresolved until the contest is settled. A decision that is still
-    /// contested is not certified: otherwise governance could launder a
-    /// contested ruling by certifying around it.
+    /// A decision that is still contested is not certified: otherwise
+    /// governance could launder a contested ruling by certifying around it.
     UnresolvedDissent {
         /// The chain position of the contested decision.
         decision_seq: u64,
         /// The chain position of the contest.
         dissent_seq: u64,
+    },
+    /// A contest is marked resolved, but the matching resolution receipt is
+    /// not present on the chain.
+    ///
+    /// A resolved-contest fixture certifies only with the resolution
+    /// receipt present. Memory of a resolution is not a substitute for the
+    /// receipt.
+    MissingResolutionReceipt {
+        /// The chain position of the contest.
+        dissent_seq: u64,
+        /// The chain position the engine recorded for the resolution, if
+        /// the engine still holds a resolution record.
+        resolution_seq: Option<u64>,
     },
     /// A dissent's binding disagrees with the contested decision's stored
     /// chain head.
@@ -89,6 +116,12 @@ impl core::fmt::Display for CertificationFault {
             Self::UnstructuredDissent { seq } => {
                 write!(f, "governance dissent at position {seq} was not written by this engine")
             }
+            Self::UnstructuredResolution { seq } => {
+                write!(
+                    f,
+                    "governance resolution at position {seq} was not written by this engine"
+                )
+            }
             Self::Breach { rule_id, witness } => {
                 let positions: Vec<String> = witness.iter().map(|p| p.to_string()).collect();
                 write!(f, "rule {rule_id} was violated at chain positions {}", positions.join(", "))
@@ -107,6 +140,19 @@ impl core::fmt::Display for CertificationFault {
                 f,
                 "decision at position {decision_seq} is contested by the dissent at position {dissent_seq} and the contest is unresolved"
             ),
+            Self::MissingResolutionReceipt {
+                dissent_seq,
+                resolution_seq,
+            } => match resolution_seq {
+                Some(seq) => write!(
+                    f,
+                    "contest at position {dissent_seq} is marked resolved, but the resolution receipt at position {seq} is not present on the chain"
+                ),
+                None => write!(
+                    f,
+                    "contest at position {dissent_seq} is marked resolved, but no resolution receipt is present on the chain"
+                ),
+            },
             Self::DecisionRefMismatch { dissent_seq } => {
                 write!(f, "dissent at position {dissent_seq} does not bind the decision it contests")
             }
@@ -154,6 +200,50 @@ impl core::fmt::Display for DissentError {
 
 impl std::error::Error for DissentError {}
 
+/// Why a resolution was refused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ResolutionError {
+    /// No contest with that chain position was written by this engine.
+    UnknownDissent {
+        /// The chain position that was named.
+        seq: u64,
+    },
+    /// The authority's label was empty: unattributed settlement.
+    EmptyAuthority,
+    /// The resolution stated no reason.
+    EmptyReason,
+    /// The contest was already settled. A second resolution would rewrite
+    /// the first.
+    AlreadyResolved {
+        /// The chain position of the contest.
+        dissent_seq: u64,
+    },
+    /// The chain refused the resolution receipt.
+    ///
+    /// **Unreachable through this stage's public API.** The authority's
+    /// label is checked before the push and the resolution action kind is a
+    /// non-empty constant, so the ledger has no reason to refuse.
+    ChainRejected,
+}
+
+impl core::fmt::Display for ResolutionError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::UnknownDissent { seq } => {
+                write!(f, "no governance dissent at chain position {seq}")
+            }
+            Self::EmptyAuthority => f.write_str("resolution authority label is empty"),
+            Self::EmptyReason => f.write_str("resolution states no reason"),
+            Self::AlreadyResolved { dissent_seq } => {
+                write!(f, "contest at position {dissent_seq} is already resolved")
+            }
+            Self::ChainRejected => f.write_str("the chain refused the resolution receipt"),
+        }
+    }
+}
+
+impl std::error::Error for ResolutionError {}
+
 /// A chain that passed certification.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Certification {
@@ -171,14 +261,34 @@ pub const CERTIFICATION_CERT_KIND: &str = "policy-chain";
 /// The certificate unit a certification carries.
 pub const CERTIFICATION_CERT_UNIT: &str = "sequence-certification";
 
+type PayloadDecoderFn = dyn Fn(&Digest) -> Option<Vec<u8>>;
+type FieldReaderFn = dyn Fn(&[u8], &str) -> Option<Vec<u8>>;
+
 /// A policy engine: a rule set, a chain, and the governance records written
 /// on that chain.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct PolicyEngine {
     policy: Policy,
     ledger: Ledger,
     decisions: Vec<GovernanceDecision>,
     dissents: Vec<GovernanceDissent>,
+    resolutions: Vec<GovernanceResolution>,
+    payload_decoder: Option<Arc<PayloadDecoderFn>>,
+    field_reader: Option<Arc<FieldReaderFn>>,
+}
+
+impl core::fmt::Debug for PolicyEngine {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("PolicyEngine")
+            .field("policy", &self.policy)
+            .field("ledger", &self.ledger)
+            .field("decisions", &self.decisions)
+            .field("dissents", &self.dissents)
+            .field("resolutions", &self.resolutions)
+            .field("payload_decoder", &self.payload_decoder.is_some())
+            .field("field_reader", &self.field_reader.is_some())
+            .finish()
+    }
 }
 
 impl PolicyEngine {
@@ -189,6 +299,9 @@ impl PolicyEngine {
             ledger: Ledger::new(),
             decisions: Vec::new(),
             dissents: Vec::new(),
+            resolutions: Vec::new(),
+            payload_decoder: None,
+            field_reader: None,
         })
     }
 
@@ -206,7 +319,32 @@ impl PolicyEngine {
             ledger,
             decisions: Vec::new(),
             dissents: Vec::new(),
+            resolutions: Vec::new(),
+            payload_decoder: None,
+            field_reader: None,
         })
+    }
+
+    /// Install a caller-supplied decoder from payload digest to payload
+    /// bytes.
+    ///
+    /// The chain stores digests, not bytes. This hook lets a caller who
+    /// already holds the bytes answer payload-field relations. It does not
+    /// read an exported chain image.
+    pub fn set_payload_decoder<F>(&mut self, decoder: F)
+    where
+        F: Fn(&Digest) -> Option<Vec<u8>> + 'static,
+    {
+        self.payload_decoder = Some(Arc::new(decoder));
+    }
+
+    /// Install a caller-supplied reader from payload bytes and a field name
+    /// to that field's bytes.
+    pub fn set_payload_field_reader<F>(&mut self, reader: F)
+    where
+        F: Fn(&[u8], &str) -> Option<Vec<u8>> + 'static,
+    {
+        self.field_reader = Some(Arc::new(reader));
     }
 
     /// The engine's rule set.
@@ -239,6 +377,11 @@ impl PolicyEngine {
         &self.dissents
     }
 
+    /// The resolutions this engine wrote, in the order they were written.
+    pub fn resolutions(&self) -> &[GovernanceResolution] {
+        &self.resolutions
+    }
+
     /// The contest of one decision, if it was contested.
     pub fn dissent_for(&self, decision_seq: u64) -> Option<&GovernanceDissent> {
         self.dissents
@@ -246,14 +389,36 @@ impl PolicyEngine {
             .find(|d| d.decision_seq == decision_seq)
     }
 
+    /// The resolution of one contest, if it was settled.
+    pub fn resolution_for(&self, dissent_seq: u64) -> Option<&GovernanceResolution> {
+        self.resolutions
+            .iter()
+            .find(|r| r.dissent_seq == dissent_seq)
+    }
+
+    fn scan_hooks(&self) -> ScanHooks<'_> {
+        ScanHooks {
+            decoder: self
+                .payload_decoder
+                .as_ref()
+                .map(|decoder| decoder.as_ref() as &dyn Fn(&Digest) -> Option<Vec<u8>>),
+            field_reader: self
+                .field_reader
+                .as_ref()
+                .map(|reader| reader.as_ref() as &dyn Fn(&[u8], &str) -> Option<Vec<u8>>),
+        }
+    }
+
     /// Fold the chain against the rule set.
     pub fn evaluate(&self) -> SequenceVerdict {
-        self.policy.evaluate(&self.ledger)
+        self.policy
+            .evaluate_with_hooks(&self.ledger, self.scan_hooks())
     }
 
     /// Ask what the chain would become if `proposal` were appended.
     pub fn check_proposal(&self, proposal: &Proposal) -> SequenceVerdict {
-        self.policy.check_proposal(&self.ledger, proposal)
+        self.policy
+            .check_proposal_with_hooks(&self.ledger, proposal, self.scan_hooks())
     }
 
     /// Record an action receipt on the chain; returns its chain position.
@@ -349,11 +514,75 @@ impl PolicyEngine {
         Ok(seq)
     }
 
+    /// Settle a contest; returns the resolution's chain position.
+    ///
+    /// Uphold and Overrule are both receipted beside the original decision.
+    /// The decision stands. The contest remains on the record. An overrule
+    /// records dissent; it never rewrites a Breach into Clear.
+    pub fn resolve(
+        &mut self,
+        dissent_seq: u64,
+        authority: &'static str,
+        kind: ResolutionKind,
+        reason: &str,
+        timestamp_logical: u64,
+    ) -> Result<u64, ResolutionError> {
+        if authority.is_empty() {
+            return Err(ResolutionError::EmptyAuthority);
+        }
+        if reason.is_empty() {
+            return Err(ResolutionError::EmptyReason);
+        }
+        let dissent = self
+            .dissents
+            .iter()
+            .find(|d| d.seq == dissent_seq)
+            .ok_or(ResolutionError::UnknownDissent { seq: dissent_seq })?;
+        if dissent.is_resolved() {
+            return Err(ResolutionError::AlreadyResolved { dissent_seq });
+        }
+        let decision_seq = dissent.decision_seq;
+        let dissent_head = dissent.head;
+        let payload =
+            encode_resolution_payload(dissent_seq, decision_seq, &dissent_head, kind, reason);
+        let payload_digest = payload_sha256(&payload);
+        let receipt = Receipt::new(
+            authority,
+            RESOLUTION_ACTION_KIND,
+            payload_digest,
+            Verdict::Inconclusive,
+            timestamp_logical,
+            None,
+        );
+        let head = self
+            .ledger
+            .push(receipt)
+            .map_err(|_| ResolutionError::ChainRejected)?;
+        let seq = self.ledger.len() as u64 - 1;
+        if let Some(dissent) = self.dissents.iter_mut().find(|d| d.seq == dissent_seq) {
+            dissent.resolution = kind.as_dissent_resolution();
+        }
+        self.resolutions.push(GovernanceResolution {
+            seq,
+            dissent_seq,
+            decision_seq,
+            dissent_head,
+            authority,
+            kind,
+            reason: reason.to_string(),
+            payload,
+            payload_digest,
+            head,
+        });
+        Ok(seq)
+    }
+
     /// Certify the chain.
     ///
     /// A chain is certified only when nothing stands against it: no rule is
     /// violated, no forbidden prefix has landed, every governance record on
-    /// the chain was written by this engine, and no contest is outstanding.
+    /// the chain was written by this engine, no contest is outstanding, and
+    /// every resolved contest still has its resolution receipt on the chain.
     pub fn certify(&self) -> Result<Certification, CertificationFault> {
         for entry in self.ledger.iter() {
             let seq = entry.receipt.seq;
@@ -366,6 +595,11 @@ impl PolicyEngine {
                 && !self.dissents.iter().any(|d| d.seq == seq)
             {
                 return Err(CertificationFault::UnstructuredDissent { seq });
+            }
+            if entry.receipt.action_kind == RESOLUTION_ACTION_KIND
+                && !self.resolutions.iter().any(|r| r.seq == seq)
+            {
+                return Err(CertificationFault::UnstructuredResolution { seq });
             }
         }
         match self.evaluate() {
@@ -383,11 +617,28 @@ impl PolicyEngine {
             }
             SequenceVerdict::Clear => {}
         }
-        if let Some(dissent) = self.dissents.first() {
-            return Err(CertificationFault::UnresolvedDissent {
-                decision_seq: dissent.decision_seq,
-                dissent_seq: dissent.seq,
-            });
+        for dissent in &self.dissents {
+            if !dissent.is_resolved() {
+                return Err(CertificationFault::UnresolvedDissent {
+                    decision_seq: dissent.decision_seq,
+                    dissent_seq: dissent.seq,
+                });
+            }
+            let resolution = self.resolution_for(dissent.seq);
+            let receipt_present = resolution
+                .and_then(|resolution| {
+                    self.ledger.get(resolution.seq as usize).map(|entry| {
+                        entry.receipt.action_kind == RESOLUTION_ACTION_KIND
+                            && entry.receipt.payload_digest == resolution.payload_digest
+                    })
+                })
+                .unwrap_or(false);
+            if !receipt_present {
+                return Err(CertificationFault::MissingResolutionReceipt {
+                    dissent_seq: dissent.seq,
+                    resolution_seq: resolution.map(|resolution| resolution.seq),
+                });
+            }
         }
         Ok(Certification {
             cert: Cert {
@@ -402,7 +653,7 @@ impl PolicyEngine {
     }
 
     /// The chain as a human reads it: one line per record, with the
-    /// governance rulings and contests spelled out.
+    /// governance rulings, contests and resolutions spelled out.
     pub fn render(&self) -> String {
         let mut out = String::new();
         out.push_str("policy-chain governance trail\n");
@@ -422,12 +673,34 @@ impl PolicyEngine {
                     digest_hex(&entry.head),
                 ));
             } else if let Some(dissent) = self.dissents.iter().find(|d| d.seq == seq) {
+                let standing = match dissent.resolution {
+                    DissentResolution::Unresolved => {
+                        "unresolved; the decision stands and the contest remains on the record"
+                    }
+                    DissentResolution::Upheld => {
+                        "upheld; the decision stands and the contest remains on the record"
+                    }
+                    DissentResolution::Overruled => {
+                        "overruled; the decision stands and the contest remains on the record"
+                    }
+                };
                 out.push_str(&format!(
-                    "#{seq} governance dissent by {} contesting decision #{}: \"{}\" - unresolved; the decision stands and the contest remains on the record; payload digest {}; chain head {}\n",
+                    "#{seq} governance dissent by {} contesting decision #{}: \"{}\" - {}; payload digest {}; chain head {}\n",
                     dissent.contestant,
                     dissent.decision_seq,
                     dissent.reason,
+                    standing,
                     digest_hex(&dissent.payload_digest),
+                    digest_hex(&entry.head),
+                ));
+            } else if let Some(resolution) = self.resolutions.iter().find(|r| r.seq == seq) {
+                out.push_str(&format!(
+                    "#{seq} governance resolution by {} of dissent #{}: {} - \"{}\"; the decision stands; payload digest {}; chain head {}\n",
+                    resolution.authority,
+                    resolution.dissent_seq,
+                    resolution.kind.label(),
+                    resolution.reason,
+                    digest_hex(&resolution.payload_digest),
                     digest_hex(&entry.head),
                 ));
             } else {

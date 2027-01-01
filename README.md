@@ -114,6 +114,31 @@ overruled position stays readable in the engine's records, on the chain, and
 in the printed trail. A chain with an outstanding contest does not pass
 certification.
 
+A governance authority can **settle** a contest. Uphold and
+Overrule-with-reason are both written onto the chain as a
+`governance-resolution` receipt, beside the decision and the contest. The
+original decision stands. The contest stays on the record. A settled contest
+lets a chain certify when nothing else stands against it and the resolution
+receipt is still present. An unsettled contest still blocks. Overruling a
+breach does not make the chain `Clear`: the breach witness stays on the
+chain, and certification still refuses.
+
+## Other patterns a rule can name
+
+The original sequence pattern is unchanged: ordered steps, not necessarily
+next to each other.
+
+A step can also say **the same actor as an earlier step**, or **the same
+payload field as an earlier step**. The payload-field check needs the bytes
+behind a digest. The chain stores digests, so the caller who already holds
+those bytes installs a decoder hook. Without that hook, a payload-field rule
+whose first steps have landed is `Open`, never `Clear`.
+
+A **negative** rule says that one step must not follow another within a
+fixed number of chain records. While that window is still open, the chain is
+`Open`. If the forbidden step lands inside the window, the chain is
+`Breach`.
+
 ## What it deliberately does not do
 
 - **No rule that cannot fire.** A rule with no name, no steps, or a step
@@ -121,10 +146,12 @@ certification.
   match forbids nothing.
 - **No rule that fires on everything.** An empty pattern would match every
   chain, including the empty one, so it is refused too.
-- **No way to settle a contest.** Every contest therefore stands
-  unresolved, and a contested chain does not pass certification.
 - **No reading of exported chain images.** The engine keeps the bytes it
-  wrote, which is enough to keep a ruling and its contest readable.
+  wrote, which is enough to keep a ruling, its contest and its resolution
+  readable. Decode of an exported image rides a later receipt-ledger and is
+  not shipped here.
+- **No laundering of a breach.** An overrule records disagreement. It does
+  not rewrite the chain's verdict.
 - **No claim that the shipped rules are anything more than stipulated.** The
   two rules that ship (`PHI-EXFIL` and `EXFIL-PIPELINE`) are written down on
   purpose. They are not grown out of anything.
