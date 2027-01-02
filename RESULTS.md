@@ -289,7 +289,7 @@ admissibility — the exact disease this organ exists to prevent.
   `constraint_gate::admit` on every step.
 - Zero third-party dependencies beyond our own crates.
   `forbid(unsafe_code)`, `warn(missing_docs)`, MSRV 1.70, edition 2021,
-  `publish = false`.
+  `publish = false` at the build session; subsequently published on crates.io (max 0.2.1 at this prose correction).
 - Constants: governance action kinds `governance-decision` and
   `governance-dissent`; verdict payload tag `PCDV1`; dissent payload tag
   `PCDS1`. The underlying chain domain is receipt-ledger's, by design.
@@ -298,7 +298,7 @@ admissibility — the exact disease this organ exists to prevent.
 
 `policy-chain` verified FREE on crates.io at build time (2026-12-30:
 `crates.io/api/v1/crates/policy-chain` → HTTP 404; `jurisdiction` → HTTP 200,
-taken, as the vision notes warned).
+taken, as the vision notes warned). Subsequently published on crates.io (max 0.2.1 at this prose correction).
 
 ## [measured] Kill result
 
